@@ -1,7 +1,7 @@
 -- claude-popover: turns Ghostty's quick terminal (Option+Space) into a
 -- movable, resizable Claude Code popover.
 --
---   * Ctrl+Cmd+drag anywhere on it to move it.
+--   * Drag the "..." handle at the top center, or Ctrl+Cmd+drag anywhere, to move it.
 --   * Drag its border to resize it (an outline follows the mouse; the window
 --     is resized once, on release).
 --   * It reopens wherever you left it, at the size you left it.
@@ -18,6 +18,7 @@ local IDLE_SECONDS = 10 * 60
 local HOME_BOTTOM = 40        -- px between the popover and the screen bottom at home
 local EDGE = 6                -- px either side of the border that starts a resize
 local MIN_W, MIN_H = 320, 200
+local HANDLE_W, HANDLE_H = 80, 14 -- Ghostty's "..." grab handle (SurfaceGrabHandle: 80x12)
 
 local QT_ID = "com.mitchellh.ghostty.quickTerminal" -- identifier Ghostty sets for AX tools
 local GHOSTTY = "com.mitchellh.ghostty"
@@ -260,7 +261,10 @@ P.mouseTap = hs.eventtap.new({ T.leftMouseDown, T.leftMouseDragged, T.leftMouseU
       return false
     end
     local fl = ev:getFlags()
-    if fl.cmd and fl.ctrl then
+    -- Ctrl+Cmd anywhere, or a plain press on Ghostty's "..." grab handle at
+    -- the top center (normally used to drag a pane), moves the popover.
+    local onHandle = math.abs(p.x - (f.x + f.w / 2)) <= HANDLE_W / 2 and p.y >= f.y and p.y <= f.y + HANDLE_H
+    if (fl.cmd and fl.ctrl) or onHandle then
       drag = { move = true, start = f, p0 = p }
       return true
     end
