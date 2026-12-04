@@ -34,7 +34,7 @@ cd claude-popover
 
 Then:
 
-1. In **System Settings → Privacy & Security → Accessibility**, allow **Hammerspoon** and **Ghostty**. Ghostty needs it for the global Option+Space shortcut.
+1. In **System Settings → Privacy & Security → Accessibility**, allow **Hammerspoon**. (Ghostty doesn't need it: Hammerspoon handles Option+Space.)
 2. Reload Hammerspoon from its menu bar icon (**Reload Config**).
 3. Quit Ghostty completely (Cmd+Q) and reopen it.
 
@@ -49,7 +49,8 @@ Then:
 
 ## Customize
 
-- **Shortcut, starting size, Space behavior**: `ghostty/claude-popover.ghostty`
+- **Starting size, Space behavior**: `ghostty/claude-popover.ghostty`
+- **Shortcut**: the Option+Space check in `P.shortcutTap` in `hammerspoon/claude-popover.lua`
 - **Idle timeout, home position margin, resize border width, minimum size**: the constants at the top of `hammerspoon/claude-popover.lua`
 - **Transparency** applies to all Ghostty windows, so it is not set here. For example, add this to your main Ghostty config:
 
@@ -65,7 +66,8 @@ Ghostty's quick terminal already floats, follows you across Spaces and keeps its
 - It watches Ghostty's accessibility events. When the quick terminal appears (Ghostty marks it with the identifier `com.mitchellh.ghostty.quickTerminal`), the script moves it to the saved spot within about a millisecond, before you would notice.
 - It intercepts mouse-downs on the popover's border and does the resize itself. Ghostty's own resize handler would re-center the window on every step. On release it moves, resizes, then moves again: macOS shrinks a window that would grow off screen from its top-left corner, so moving first keeps upward resizes intact.
 - The Claude Code hooks write `new`, `busy` or `idle` to `~/.cache/claude-popover/state`, only for the Claude the popover's shell started: the hook checks that its Claude's parent is the shell whose pid the `.zshrc` block recorded. (Sessions sent away with `/bg` inherit the same environment and terminal, but run under Claude's background supervisor, so they can't overwrite the state.) Hammerspoon types `/clear` only when the state is `idle`, and `/bg` only when there is a conversation to send away.
-- When Ghostty isn't running, its global shortcut doesn't exist yet, so Hammerspoon catches Option+Space, runs `open -g -b com.mitchellh.ghostty --args --initial-window=false` (command-line flags override the config for that launch only), and presses Option+Space again once Ghostty is up.
+- Hammerspoon handles Option+Space and clicks Ghostty's **View → Quick Terminal** menu item through the accessibility API (about a millisecond), then gives the popover focus. A Ghostty `global:` keybind would need Accessibility for Ghostty, and macOS silently stops honoring that grant whenever Ghostty's code signature changes, as it does on every rebuild of the patched app.
+- When Ghostty isn't running, Hammerspoon runs `open -g -b com.mitchellh.ghostty --args --initial-window=false` (command-line flags override the config for that launch only) and opens the popover once Ghostty is up. `open` passes its environment on to the app, so Hammerspoon first drops `CLAUDE*`, `GHOSTTY_*`, `TERM*` and `SHLVL`: if Hammerspoon was itself started from a terminal running Claude Code, the popover's shell would otherwise think it is already inside Claude and not start it.
 - Cmd+N leaves a flag file and types `/bg`. `/bg` exits the foreground `claude`; the `.zshrc` loop sees the flag and starts a new one.
 - The snippet sets `resize-overlay = never`: Ghostty's "cols x rows" label in the middle of the window looked like a flash on every resize. This applies to all Ghostty windows.
 
@@ -89,7 +91,7 @@ sh ghostty-patch/install.sh   # then quit Ghostty (Cmd+Q); it reopens patched
 - `build.sh` builds the same version as your installed Ghostty, with the exact Zig version that release asks for (downloaded from ziglang.org and checksum-verified, no global install).
 - `install.sh` waits for Ghostty to quit, backs up the official app to `~/.cache/claude-popover/Ghostty-original.app`, and installs the patched one. `sh ghostty-patch/install.sh --restore` puts the official app back.
 - Add `auto-update = off` to your Ghostty config, or Ghostty's updater may replace the patched build with the official one. To upgrade Ghostty later, install the official release and re-run both scripts.
-- The patched app is signed ad hoc, so macOS asks again for Accessibility (and Screen Recording, if you had given it) after installing.
+- The patched app is signed ad hoc, so any permissions you gave Ghostty (Screen Recording, for example) must be given again after each install. Option+Space keeps working, because Hammerspoon handles it.
 - Tested with `background-blur = macos-glass-clear`, which is drawn inside the rounded shape. A numeric `background-blur` is applied by macOS to the whole window rectangle, so it may still show in the corners (untested).
 
 ## Uninstall

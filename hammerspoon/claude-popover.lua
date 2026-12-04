@@ -161,7 +161,14 @@ local function watchGhostty(app)
   obs:callback(function(_, el, notif)
     if notif == "AXUIElementDestroyed" then return onHidden() end
     if el:attributeValue("AXIdentifier") ~= QT_ID then return end
-    if notif == "AXWindowCreated" then onShown(el) else onResized(el) end
+    if notif == "AXWindowCreated" then
+      onShown(el)
+      -- Ghostty asks for focus when it shows the popover, but macOS only lets the
+      -- app that received the key press activate, and that was Hammerspoon.
+      el:asHSWindow():focus()
+    else
+      onResized(el)
+    end
   end)
   local root = hs.axuielement.applicationElement(app)
   obs:addWatcher(root, "AXWindowCreated")
@@ -175,23 +182,47 @@ local function watchGhostty(app)
   end
 end
 
--- Re-attach when Ghostty relaunches (new pid). The delay gives the new process
--- time to register with the accessibility system.
-local function pressOptionSpace()
-  hs.eventtap.event.newKeyEvent({ "alt" }, "space", true):post()
-  hs.eventtap.event.newKeyEvent({ "alt" }, "space", false):post()
+-- Option+Space is handled here, not by a Ghostty `global:` keybind. Global
+-- keybinds need Accessibility for Ghostty, and macOS silently stops honoring that
+-- grant when Ghostty's code signature changes (every rebuild of the patched app).
+-- Clicking View > Quick Terminal through the accessibility API works while
+-- Ghostty is in the background and takes about a millisecond.
+local QT_MENU = { "View", "Quick Terminal" }
+
+local function togglePopover(app)
+  if not app:selectMenuItem(QT_MENU) then
+    hs.alert.show("claude-popover: Ghostty has no View > Quick Terminal menu item")
+  end
 end
 
+-- Launch Ghostty with no normal window (only for this launch; opening Ghostty
+-- yourself still opens one). `open` passes its environment on to the app, so drop
+-- variables that would make the popover's shell think it is already inside a
+-- terminal or Claude Code (they leak in if Hammerspoon was started from one).
+local function launchGhostty()
+  local task = hs.task.new("/usr/bin/open", nil, { "-g", "-b", GHOSTTY, "--args", "--initial-window=false" })
+  local env = task:environment()
+  for k in pairs(env) do
+    if k == "SHLVL" or k == "COLORTERM" or k:match("^CLAUDE") or k:match("^GHOSTTY_") or k:match("^TERM") then
+      env[k] = nil
+    end
+  end
+  task:setEnvironment(env)
+  task:start()
+end
+
+-- Re-attach when Ghostty relaunches (new pid). The delay gives the new process
+-- time to register with the accessibility system.
 P.appWatcher = hs.application.watcher.new(function(_, event, app)
   if app:bundleID() ~= GHOSTTY then return end
   if event == hs.application.watcher.launched then
     hs.timer.doAfter(1, function()
       watchGhostty(app)
       P.freshLaunch = true
-      -- Launched by Option+Space below: now Ghostty's own shortcut works.
+      -- Launched by Option+Space below: open the popover now.
       if P.launching then
         P.launching = false
-        pressOptionSpace()
+        togglePopover(app)
       end
     end)
   elseif event == hs.application.watcher.terminated then
@@ -200,17 +231,18 @@ P.appWatcher = hs.application.watcher.new(function(_, event, app)
 end):start()
 watchGhostty(hs.application.get(GHOSTTY))
 
--- Option+Space while Ghostty isn't running: launch it in the background with no
--- normal window (only for this launch; opening Ghostty yourself still opens one),
--- then the watcher above presses Option+Space again to open the popover.
-P.launchTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, function(ev)
+P.shortcutTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, function(ev)
   if ev:getKeyCode() ~= hs.keycodes.map.space then return false end
   local f = ev:getFlags()
   if not f.alt or f.cmd or f.ctrl or f.shift then return false end
-  if hs.application.get(GHOSTTY) then return false end -- Ghostty handles it
-  if not P.launching then
+  -- Holding the keys down: toggle once, not on every key repeat.
+  if ev:getProperty(hs.eventtap.event.properties.keyboardEventAutorepeat) ~= 0 then return true end
+  local app = hs.application.get(GHOSTTY)
+  if app then
+    hs.timer.doAfter(0, function() togglePopover(app) end) -- no AX calls inside the tap
+  elseif not P.launching then
     P.launching = true
-    hs.task.new("/usr/bin/open", nil, { "-g", "-b", GHOSTTY, "--args", "--initial-window=false" }):start()
+    launchGhostty()
     hs.timer.doAfter(15, function() P.launching = false end) -- give up if it never launches
   end
   return true
