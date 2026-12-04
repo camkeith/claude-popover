@@ -102,12 +102,19 @@ end
 
 local function onShown(el)
   P.el, P.visible = el, true
+  P.frame = axFrame(el)
+  P.observer:addWatcher(el, "AXUIElementDestroyed") -- fires when Ghostty hides it
+
+  -- The first popover after Ghostty starts is a new session: put it at home.
+  if P.freshLaunch then
+    P.freshLaunch = false
+    return goHome()
+  end
   local saved = hs.settings.get(SAVE_KEY)
   if saved and onSomeScreen(saved.x, saved.y) then
     el:setAttributeValue("AXPosition", { x = saved.x, y = saved.y })
+    P.frame = axFrame(el)
   end
-  P.frame = axFrame(el)
-  P.observer:addWatcher(el, "AXUIElementDestroyed") -- fires when Ghostty hides it
 
   local hiddenFor = P.hiddenAt and (hs.timer.secondsSinceEpoch() - P.hiddenAt)
   if hiddenFor and hiddenFor > IDLE_SECONDS then afterBreak() end
@@ -169,15 +176,44 @@ end
 
 -- Re-attach when Ghostty relaunches (new pid). The delay gives the new process
 -- time to register with the accessibility system.
+local function pressOptionSpace()
+  hs.eventtap.event.newKeyEvent({ "alt" }, "space", true):post()
+  hs.eventtap.event.newKeyEvent({ "alt" }, "space", false):post()
+end
+
 P.appWatcher = hs.application.watcher.new(function(_, event, app)
   if app:bundleID() ~= GHOSTTY then return end
   if event == hs.application.watcher.launched then
-    hs.timer.doAfter(1, function() watchGhostty(app) end)
+    hs.timer.doAfter(1, function()
+      watchGhostty(app)
+      P.freshLaunch = true
+      -- Launched by Option+Space below: now Ghostty's own shortcut works.
+      if P.launching then
+        P.launching = false
+        pressOptionSpace()
+      end
+    end)
   elseif event == hs.application.watcher.terminated then
     watchGhostty(nil)
   end
 end):start()
 watchGhostty(hs.application.get(GHOSTTY))
+
+-- Option+Space while Ghostty isn't running: launch it in the background with no
+-- normal window (only for this launch; opening Ghostty yourself still opens one),
+-- then the watcher above presses Option+Space again to open the popover.
+P.launchTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, function(ev)
+  if ev:getKeyCode() ~= hs.keycodes.map.space then return false end
+  local f = ev:getFlags()
+  if not f.alt or f.cmd or f.ctrl or f.shift then return false end
+  if hs.application.get(GHOSTTY) then return false end -- Ghostty handles it
+  if not P.launching then
+    P.launching = true
+    hs.task.new("/usr/bin/open", nil, { "-g", "-b", GHOSTTY, "--args", "--initial-window=false" }):start()
+    hs.timer.doAfter(15, function() P.launching = false end) -- give up if it never launches
+  end
+  return true
+end):start()
 
 -- Which borders (l/r/t/b) point p grabs on frame f, or nil if none.
 local function edgesAt(f, p)

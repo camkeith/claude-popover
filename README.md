@@ -7,10 +7,11 @@ It is built from [Ghostty](https://ghostty.org)'s quick terminal, a little [Hamm
 ## What it does
 
 - **Option+Space** shows and hides the popover. Clicking elsewhere does not hide it.
+- **Works even when Ghostty isn't running**: Option+Space launches Ghostty in the background without a normal window and opens the popover. Opening Ghostty yourself still opens a normal window.
 - **Follows you across Spaces**, including full-screen apps.
 - **Ctrl+Cmd+drag** anywhere on the popover to move it.
 - **Drag any edge or corner** to resize it. An outline follows the mouse and the window resizes once when you let go, staying anchored where it is.
-- **Remembers its place**: it reopens at the same spot and size.
+- **Remembers its place**: it reopens at the same spot and size. The first popover after Ghostty starts is a new session, so it opens at the bottom center instead.
 - **Starts Claude Code** automatically when the popover's shell starts.
 - **Fresh start after a break**: if the popover was hidden for more than 10 minutes and Claude isn't working, reopening it moves the popover back to the bottom center of the screen and runs `/clear`. Within 10 minutes you are back in the same conversation and spot. A Claude that is still working is never interrupted. Old conversations stay available through `/resume`.
 - **Cmd+N** in the popover sends the current conversation to the background with Claude Code's `/bg` (it keeps running; see `claude agents`, reopen with `claude attach`) and starts a new one.
@@ -64,6 +65,7 @@ Ghostty's quick terminal already floats, follows you across Spaces and keeps its
 - It watches Ghostty's accessibility events. When the quick terminal appears (Ghostty marks it with the identifier `com.mitchellh.ghostty.quickTerminal`), the script moves it to the saved spot within about a millisecond, before you would notice.
 - It intercepts mouse-downs on the popover's border and does the resize itself. Ghostty's own resize handler would re-center the window on every step. On release it moves, resizes, then moves again: macOS shrinks a window that would grow off screen from its top-left corner, so moving first keeps upward resizes intact.
 - The Claude Code hooks write `new`, `busy` or `idle` to `~/.cache/claude-popover/state`, only for the Claude the popover's shell started: the hook checks that its Claude's parent is the shell whose pid the `.zshrc` block recorded. (Sessions sent away with `/bg` inherit the same environment and terminal, but run under Claude's background supervisor, so they can't overwrite the state.) Hammerspoon types `/clear` only when the state is `idle`, and `/bg` only when there is a conversation to send away.
+- When Ghostty isn't running, its global shortcut doesn't exist yet, so Hammerspoon catches Option+Space, runs `open -g -b com.mitchellh.ghostty --args --initial-window=false` (command-line flags override the config for that launch only), and presses Option+Space again once Ghostty is up.
 - Cmd+N leaves a flag file and types `/bg`. `/bg` exits the foreground `claude`; the `.zshrc` loop sees the flag and starts a new one.
 - The snippet sets `resize-overlay = never`: Ghostty's "cols x rows" label in the middle of the window looked like a flash on every resize. This applies to all Ghostty windows.
 
