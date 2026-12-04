@@ -12,7 +12,8 @@ It is built from [Ghostty](https://ghostty.org)'s quick terminal, a little [Hamm
 - **Drag any edge or corner** to resize it. An outline follows the mouse and the window resizes once when you let go, staying anchored where it is.
 - **Remembers its place**: it reopens at the same spot and size.
 - **Starts Claude Code** automatically when the popover's shell starts.
-- **Fresh conversation after a break**: if the popover was hidden for more than 10 minutes and Claude is idle, reopening it runs `/clear`. Within 10 minutes you are back in the same conversation. A Claude that is still working is never interrupted. Old conversations stay available through `/resume`.
+- **Fresh start after a break**: if the popover was hidden for more than 10 minutes and Claude isn't working, reopening it moves the popover back to the bottom center of the screen and runs `/clear`. Within 10 minutes you are back in the same conversation and spot. A Claude that is still working is never interrupted. Old conversations stay available through `/resume`.
+- **Cmd+N** in the popover sends the current conversation to the background with Claude Code's `/bg` (it keeps running; see `claude agents`, reopen with `claude attach`) and starts a new one.
 
 ## Requirements
 
@@ -43,16 +44,16 @@ Then:
 | Your Ghostty config (`config.ghostty` or `config`) | Adds `config-file = ?claude-popover.ghostty` and symlinks the snippet next to it |
 | `~/.hammerspoon/init.lua` | Adds `claudePopover = require("claude-popover")` and symlinks the module |
 | `~/.claude/settings.json` | Adds hooks on `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure` and `SessionEnd` (backup saved as `settings.json.bak-claude-popover`) |
-| `~/.zshrc` | Adds a block that runs `claude` in the popover shell only |
+| `~/.zshrc` | Adds a block that runs `claude` in the popover shell only, and starts a new one after Cmd+N (re-running the installer replaces the block) |
 
 ## Customize
 
 - **Shortcut, starting size, Space behavior**: `ghostty/claude-popover.ghostty`
-- **Idle timeout, resize border width, minimum size**: the constants at the top of `hammerspoon/claude-popover.lua`
+- **Idle timeout, home position margin, resize border width, minimum size**: the constants at the top of `hammerspoon/claude-popover.lua`
 - **Transparency** applies to all Ghostty windows, so it is not set here. For example, add this to your main Ghostty config:
 
   ```
-  background-opacity = 0.55
+  background-opacity = 0.45
   background-blur = macos-glass-clear
   ```
 
@@ -61,13 +62,15 @@ Then:
 Ghostty's quick terminal already floats, follows you across Spaces and keeps its session between toggles. But it recalculates its position every time it opens, re-centers itself on every resize, and has no title bar to drag. `hammerspoon/claude-popover.lua` fills those gaps:
 
 - It watches Ghostty's accessibility events. When the quick terminal appears (Ghostty marks it with the identifier `com.mitchellh.ghostty.quickTerminal`), the script moves it to the saved spot within about a millisecond, before you would notice.
-- It intercepts mouse-downs on the popover's border and does the resize itself. Ghostty's own resize handler would re-center the window on every step.
-- The Claude Code hooks write `idle` or `busy` to `~/.cache/claude-popover/state`, but only for the Claude running in the popover. The hook script checks `GHOSTTY_QUICK_TERMINAL`, which Ghostty sets only in the quick terminal. Hammerspoon types `/clear` only when that file says `idle`.
+- It intercepts mouse-downs on the popover's border and does the resize itself. Ghostty's own resize handler would re-center the window on every step. On release it moves, resizes, then moves again: macOS shrinks a window that would grow off screen from its top-left corner, so moving first keeps upward resizes intact.
+- The Claude Code hooks write `new`, `busy` or `idle` to `~/.cache/claude-popover/state`, only for the Claude the popover's shell started: the hook checks that its Claude's parent is the shell whose pid the `.zshrc` block recorded. (Sessions sent away with `/bg` inherit the same environment and terminal, but run under Claude's background supervisor, so they can't overwrite the state.) Hammerspoon types `/clear` only when the state is `idle`, and `/bg` only when there is a conversation to send away.
+- Cmd+N leaves a flag file and types `/bg`. `/bg` exits the foreground `claude`; the `.zshrc` loop sees the flag and starts a new one.
+- The snippet sets `resize-overlay = never`: Ghostty's "cols x rows" label in the middle of the window looked like a flash on every resize. This applies to all Ghostty windows.
 
 ## Known limits
 
 - **Square corners**: Ghostty draws the quick terminal without rounded corners, and nothing outside Ghostty can change that.
-- **Brief flash on resize**: when you release a resize, Ghostty re-centers for an instant before the window is moved back. This is usually too fast to see.
+- **Brief redraw on resize**: when you release a resize, Ghostty needs a frame or two to redraw at the new size. The outline stays up for that moment to cover it.
 - **Option+Space while you are in another app** hides the popover instead of focusing it, because clicking away no longer hides it.
 - **Unsent drafts**: before `/clear` the script presses Ctrl+U to drop an unsent draft. Ctrl+U only deletes the current line, so most of a multi-line draft would be sent along with `/clear`.
 
