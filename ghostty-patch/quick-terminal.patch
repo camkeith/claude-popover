@@ -1,6 +1,24 @@
---- a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift	2026-12-04 15:33:33
-+++ b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift	2026-12-04 15:33:33
-@@ -44,4 +44,43 @@
+diff --git a/macos/Sources/Features/QuickTerminal/QuickTerminalController.swift b/macos/Sources/Features/QuickTerminal/QuickTerminalController.swift
+index e7e8a82..e513e42 100644
+--- a/macos/Sources/Features/QuickTerminal/QuickTerminalController.swift
++++ b/macos/Sources/Features/QuickTerminal/QuickTerminalController.swift
+@@ -223,6 +223,11 @@ class QuickTerminalController: BaseTerminalController {
+     }
+ 
+     override func windowDidResize(_ notification: Notification) {
++        // claude-popover patch: keep the window where the user resized it.
++        // Re-centering here made the popover jump to the screen center (and
++        // flash) whenever it was resized away from the configured position.
++        return
++
+         guard let window = notification.object as? NSWindow,
+               window == self.window,
+               visible,
+diff --git a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
+index 507ec1b..8773685 100644
+--- a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
++++ b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
+@@ -44,4 +44,43 @@ class QuickTerminalWindow: NSPanel {
          // https://github.com/ghostty-org/ghostty/pull/8026
          super.setFrame(initialFrame ?? frameRect, display: flag)
      }

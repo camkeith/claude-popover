@@ -9,7 +9,7 @@ It is built from [Ghostty](https://ghostty.org)'s quick terminal, a little [Hamm
 - **Option+Space** shows and hides the popover. Clicking elsewhere does not hide it.
 - **Works even when Ghostty isn't running**: Option+Space launches Ghostty in the background without a normal window and opens the popover. Opening Ghostty yourself still opens a normal window.
 - **Follows you across Spaces**, including full-screen apps.
-- **Ctrl+Cmd+drag** anywhere on the popover to move it.
+- **Drag the "..." handle** at the top center of the popover, or **Ctrl+Cmd+drag** anywhere on it, to move it.
 - **Drag any edge or corner** to resize it. An outline follows the mouse and the window resizes once when you let go, staying anchored where it is.
 - **Remembers its place**: it reopens at the same spot and size. The first popover after Ghostty starts is a new session, so it opens at the bottom center instead.
 - **Starts Claude Code** automatically when the popover's shell starts.
@@ -72,13 +72,14 @@ Ghostty's quick terminal already floats, follows you across Spaces and keeps its
 ## Known limits
 
 - **Square corners** unless you use the optional patched Ghostty below. Ghostty draws the quick terminal without a title bar, so macOS gives it square corners, and nothing outside Ghostty can change that.
+- **Center flash on resize** (official Ghostty only): Ghostty re-centers the popover after every resize. Hammerspoon moves it back within about a millisecond, but you may still see one frame at the center when you release. The optional patched Ghostty below removes this.
 - **Brief redraw on resize**: when you release a resize, Ghostty needs a frame or two to redraw at the new size. The outline stays up for that moment to cover it.
 - **Option+Space while you are in another app** hides the popover instead of focusing it, because clicking away no longer hides it.
 - **Unsent drafts**: before `/clear` the script presses Ctrl+U to drop an unsent draft. Ctrl+U only deletes the current line, so most of a multi-line draft would be sent along with `/clear`.
 
 ## Optional: rounded corners (patched Ghostty)
 
-`ghostty-patch/rounded-quick-terminal.patch` is a small change to Ghostty's quick terminal window that rounds its corners (12px, continuous curve), in both transparent and opaque mode. It requires building Ghostty yourself:
+`ghostty-patch/quick-terminal.patch` is a small change to Ghostty's quick terminal. It rounds the corners (12px, continuous curve) in both transparent and opaque mode, and stops Ghostty from re-centering the popover after a resize, which removes the brief center flash when you release a resize. It requires building Ghostty yourself:
 
 ```sh
 sh ghostty-patch/build.sh     # needs Xcode; ~5 minutes and ~3 GB in ~/.cache/claude-popover

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build Ghostty.app from source with rounded-quick-terminal.patch applied.
+# Build Ghostty.app from source with quick-terminal.patch applied.
 #
 # Usage: sh build.sh [VERSION]
 #   VERSION defaults to the version of /Applications/Ghostty.app (e.g. 1.4.0).
@@ -13,7 +13,7 @@
 set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-PATCH="$SCRIPT_DIR/rounded-quick-terminal.patch"
+PATCH="$SCRIPT_DIR/quick-terminal.patch"
 CACHE="$HOME/.cache/claude-popover"
 SRC="$CACHE/ghostty-build"
 INSTALLED_APP=/Applications/Ghostty.app
