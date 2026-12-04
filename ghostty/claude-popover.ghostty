@@ -1,0 +1,14 @@
+# claude-popover: Option+Space toggles Ghostty's quick terminal as a Claude Code popover.
+# Position, resizing and dragging are handled by hammerspoon/claude-popover.lua.
+
+keybind = global:alt+space=toggle_quick_terminal
+
+quick-terminal-position = center
+# height,width for a centered popover on a landscape screen
+quick-terminal-size = 560px,500px
+# Follow you across Spaces
+quick-terminal-space-behavior = move
+# Only Option+Space hides it (no hiding when you click elsewhere)
+quick-terminal-autohide = false
+# No slide-in, so Hammerspoon can move it before it is seen
+quick-terminal-animation-duration = 0
