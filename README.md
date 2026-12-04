@@ -69,10 +69,25 @@ Ghostty's quick terminal already floats, follows you across Spaces and keeps its
 
 ## Known limits
 
-- **Square corners**: Ghostty draws the quick terminal without rounded corners, and nothing outside Ghostty can change that.
+- **Square corners** unless you use the optional patched Ghostty below. Ghostty draws the quick terminal without a title bar, so macOS gives it square corners, and nothing outside Ghostty can change that.
 - **Brief redraw on resize**: when you release a resize, Ghostty needs a frame or two to redraw at the new size. The outline stays up for that moment to cover it.
 - **Option+Space while you are in another app** hides the popover instead of focusing it, because clicking away no longer hides it.
 - **Unsent drafts**: before `/clear` the script presses Ctrl+U to drop an unsent draft. Ctrl+U only deletes the current line, so most of a multi-line draft would be sent along with `/clear`.
+
+## Optional: rounded corners (patched Ghostty)
+
+`ghostty-patch/rounded-quick-terminal.patch` is a small change to Ghostty's quick terminal window that rounds its corners (12px, continuous curve), in both transparent and opaque mode. It requires building Ghostty yourself:
+
+```sh
+sh ghostty-patch/build.sh     # needs Xcode; ~5 minutes and ~3 GB in ~/.cache/claude-popover
+sh ghostty-patch/install.sh   # then quit Ghostty (Cmd+Q); it reopens patched
+```
+
+- `build.sh` builds the same version as your installed Ghostty, with the exact Zig version that release asks for (downloaded from ziglang.org and checksum-verified, no global install).
+- `install.sh` waits for Ghostty to quit, backs up the official app to `~/.cache/claude-popover/Ghostty-original.app`, and installs the patched one. `sh ghostty-patch/install.sh --restore` puts the official app back.
+- Add `auto-update = off` to your Ghostty config, or Ghostty's updater may replace the patched build with the official one. To upgrade Ghostty later, install the official release and re-run both scripts.
+- The patched app is signed ad hoc, so macOS asks again for Accessibility (and Screen Recording, if you had given it) after installing.
+- Tested with `background-blur = macos-glass-clear`, which is drawn inside the rounded shape. A numeric `background-blur` is applied by macOS to the whole window rectangle, so it may still show in the corners (untested).
 
 ## Uninstall
 
