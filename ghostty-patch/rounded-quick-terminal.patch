@@ -1,0 +1,46 @@
+--- a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift	2026-12-04 15:33:33
++++ b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift	2026-12-04 15:33:33
+@@ -44,4 +44,43 @@
+         // https://github.com/ghostty-org/ghostty/pull/8026
+         super.setFrame(initialFrame ?? frameRect, display: flag)
+     }
++
++    // MARK: Rounded corners (claude-popover patch)
++
++    /// Corner radius of the quick terminal. The panel has no title bar, so
++    /// AppKit draws it square; we clip the content view instead.
++    static let cornerRadius: CGFloat = 12
++
++    /// The color Ghostty asked for. It is painted inside the rounded content
++    /// view rather than on the square window, so the corners stay see-through
++    /// in both transparent and opaque (toggle_background_opacity) modes.
++    private var requestedBackgroundColor: NSColor?
++
++    override var contentView: NSView? {
++        didSet { roundCorners() }
++    }
++
++    override var backgroundColor: NSColor! {
++        get { requestedBackgroundColor ?? super.backgroundColor }
++        set {
++            requestedBackgroundColor = newValue
++            super.backgroundColor = .clear
++            roundCorners()
++        }
++    }
++
++    override var isOpaque: Bool {
++        get { false }
++        set { super.isOpaque = false }
++    }
++
++    private func roundCorners() {
++        guard let view = contentView else { return }
++        view.wantsLayer = true
++        view.layer?.cornerRadius = Self.cornerRadius
++        view.layer?.cornerCurve = .continuous
++        view.layer?.masksToBounds = true
++        view.layer?.backgroundColor = requestedBackgroundColor?.cgColor
++        invalidateShadow()
++    }
+ }
