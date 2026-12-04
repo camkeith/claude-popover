@@ -13,7 +13,7 @@ function run(argv) {
 
   const script = '"$HOME/.claude/hooks/claude-popover-state.sh"';
   const events = {
-    SessionStart: "idle",
+    SessionStart: "start",
     UserPromptSubmit: "busy",
     Stop: "idle",
     StopFailure: "idle",

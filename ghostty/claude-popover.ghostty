@@ -12,3 +12,6 @@ quick-terminal-space-behavior = move
 quick-terminal-autohide = false
 # No slide-in, so Hammerspoon can move it before it is seen
 quick-terminal-animation-duration = 0
+# Ghostty shows a "cols x rows" label in the middle of the window on every
+# resize, which looks like a flash in the popover. (Applies to all windows.)
+resize-overlay = never

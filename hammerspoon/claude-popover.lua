@@ -5,20 +5,26 @@
 --   * Drag its border to resize it (an outline follows the mouse; the window
 --     is resized once, on release).
 --   * It reopens wherever you left it, at the size you left it.
---   * Reopening after IDLE_SECONDS hidden starts a fresh conversation (/clear),
---     but only if Claude is idle (tracked by claude-popover-state.sh hooks).
+--   * Reopening after IDLE_SECONDS hidden, while Claude isn't working, moves it
+--     back to the bottom center and starts a fresh conversation (/clear).
+--   * Cmd+N sends the current conversation to the background (/bg) and starts
+--     a new one. Background sessions: `claude agents`.
+-- Claude's state comes from the claude-popover-state.sh hooks.
 --
 -- Why this lives in Hammerspoon: Ghostty recomputes the popover's origin on
 -- every show and re-centers it on every resize, and the panel has no title bar.
 
 local IDLE_SECONDS = 10 * 60
+local HOME_BOTTOM = 40        -- px between the popover and the screen bottom at home
 local EDGE = 6                -- px either side of the border that starts a resize
 local MIN_W, MIN_H = 320, 200
 
 local QT_ID = "com.mitchellh.ghostty.quickTerminal" -- identifier Ghostty sets for AX tools
 local GHOSTTY = "com.mitchellh.ghostty"
 local SAVE_KEY = "claudePopover.topLeft"
-local STATE_FILE = os.getenv("HOME") .. "/.cache/claude-popover/state"
+local CACHE = os.getenv("HOME") .. "/.cache/claude-popover"
+local STATE_FILE = CACHE .. "/state" -- new | idle | busy, absent = no Claude running
+local NEW_FLAG = CACHE .. "/new"     -- tells the .zshrc loop to start a fresh claude
 
 hs.window.animationDuration = 0
 
@@ -43,10 +49,13 @@ local function save(f)
   hs.settings.set(SAVE_KEY, { x = f.x, y = f.y })
 end
 
--- Set size then position back to back: Ghostty re-centers inside the size
--- change, and the position call undoes that before the next screen refresh.
+-- Move first, then resize, then move again. macOS grows a window from its
+-- top-left corner and shrinks it to fit on screen, so resizing before moving
+-- can clip a window that grows upward. Ghostty re-centers inside the size
+-- change, and the second move undoes that before the next screen refresh.
 local function apply(f)
   save(f) -- first, so the AXWindowResized fallback sees nothing to fix
+  P.el:setAttributeValue("AXPosition", { x = f.x, y = f.y })
   P.el:setAttributeValue("AXSize", { w = f.w, h = f.h })
   P.el:setAttributeValue("AXPosition", { x = f.x, y = f.y })
 end
@@ -59,15 +68,35 @@ local function claudeState()
   return s
 end
 
--- Type /clear into Claude, but only when it is idle and the popover has focus.
-local function freshSession()
-  if claudeState() ~= "idle" then return end
-  hs.timer.doAfter(0.3, function()
-    local focused = hs.window.focusedWindow()
-    if not (P.el and focused and focused:id() == P.el:asHSWindow():id()) then return end
-    hs.eventtap.keyStroke({ "ctrl" }, "u", 10000) -- drop any unsent draft line
-    hs.eventtap.keyStrokes("/clear")
-    hs.eventtap.keyStroke({}, "return", 10000)
+local function popoverFocused()
+  local focused = hs.window.focusedWindow()
+  return P.el ~= nil and focused ~= nil and focused:id() == P.el:asHSWindow():id()
+end
+
+-- Type a command into the popover: clear the current input line first so an
+-- unsent draft doesn't get prefixed to it.
+local function typeLine(text)
+  hs.eventtap.keyStroke({ "ctrl" }, "u", 10000)
+  hs.eventtap.keyStrokes(text)
+  hs.eventtap.keyStroke({}, "return", 10000)
+end
+
+-- Bottom center of the popover's screen, keeping its current size.
+local function goHome()
+  local s = P.el:asHSWindow():screen():frame()
+  local f = P.frame
+  save({ x = s.x + math.floor((s.w - f.w) / 2), y = s.y + s.h - f.h - HOME_BOTTOM, w = f.w, h = f.h })
+  P.el:setAttributeValue("AXPosition", { x = P.frame.x, y = P.frame.y })
+end
+
+-- After a long break: if Claude isn't working, go home and start a fresh chat.
+local function afterBreak()
+  local state = claudeState()
+  if state == "busy" then return end
+  goHome()
+  if state ~= "idle" then return end -- "new" is already fresh; nil = no Claude
+  hs.timer.doAfter(0.3, function()  -- Ghostty focuses the popover a moment after showing it
+    if popoverFocused() then typeLine("/clear") end
   end)
 end
 
@@ -81,7 +110,23 @@ local function onShown(el)
   P.observer:addWatcher(el, "AXUIElementDestroyed") -- fires when Ghostty hides it
 
   local hiddenFor = P.hiddenAt and (hs.timer.secondsSinceEpoch() - P.hiddenAt)
-  if hiddenFor and hiddenFor > IDLE_SECONDS then freshSession() end
+  if hiddenFor and hiddenFor > IDLE_SECONDS then afterBreak() end
+end
+
+-- Cmd+N: send the current chat to the background and start a new one.
+local function newChat()
+  local state = claudeState()
+  if state == "idle" or state == "busy" then
+    -- /bg moves the chat to a background session and exits this claude; the
+    -- .zshrc loop sees the flag and starts a fresh one.
+    local fh = io.open(NEW_FLAG, "w")
+    if fh then fh:close() end
+    typeLine("/bg")
+    -- If /bg didn't exit claude, drop the flag so a later /exit really exits.
+    hs.timer.doAfter(15, function() os.remove(NEW_FLAG) end)
+  elseif state == nil then
+    typeLine("claude") -- at the shell prompt
+  end                  -- "new": already a fresh chat
 end
 
 local function onHidden()
@@ -143,12 +188,14 @@ local function edgesAt(f, p)
   if e.l or e.r or e.t or e.b then return e end
 end
 
-local function resized(s, e, dx, dy)
+-- New frame for dragging edges e of start frame s by dx,dy, kept within
+-- screen bounds b (macOS would shrink anything larger, mismatching the outline).
+local function resized(s, e, dx, dy, b)
   local f = { x = s.x, y = s.y, w = s.w, h = s.h }
-  if e.r then f.w = math.max(MIN_W, s.w + dx) end
-  if e.b then f.h = math.max(MIN_H, s.h + dy) end
-  if e.l then f.w = math.max(MIN_W, s.w - dx); f.x = s.x + s.w - f.w end
-  if e.t then f.h = math.max(MIN_H, s.h - dy); f.y = s.y + s.h - f.h end
+  if e.r then f.w = math.max(MIN_W, math.min(s.w + dx, b.x + b.w - s.x)) end
+  if e.b then f.h = math.max(MIN_H, math.min(s.h + dy, b.y + b.h - s.y)) end
+  if e.l then f.w = math.max(MIN_W, math.min(s.w - dx, s.x + s.w - b.x)); f.x = s.x + s.w - f.w end
+  if e.t then f.h = math.max(MIN_H, math.min(s.h - dy, s.y + s.h - b.y)); f.y = s.y + s.h - f.h end
   return f
 end
 
@@ -183,7 +230,8 @@ P.mouseTap = hs.eventtap.new({ T.leftMouseDown, T.leftMouseDragged, T.leftMouseU
     end
     local e = edgesAt(f, p)
     if not e then return false end
-    drag = { start = f, p0 = p, edges = e, outline = outline(f) }
+    local bounds = P.el:asHSWindow():screen():frame()
+    drag = { start = f, p0 = p, edges = e, bounds = bounds, outline = outline(f) }
     return true
   end
 
@@ -195,14 +243,26 @@ P.mouseTap = hs.eventtap.new({ T.leftMouseDown, T.leftMouseDragged, T.leftMouseU
     P.el:setAttributeValue("AXPosition", { x = f.x, y = f.y })
     if t == T.leftMouseUp then save(f); drag = nil end
   else
-    local f = resized(drag.start, drag.edges, dx, dy)
+    local f = resized(drag.start, drag.edges, dx, dy, drag.bounds)
     drag.outline:frame(f)
     if t == T.leftMouseUp then
-      drag.outline:delete()
       apply(f)
+      -- Keep the outline up while Ghostty redraws at the new size (a frame or two).
+      local o = drag.outline
+      hs.timer.doAfter(0.12, function() o:delete() end)
       drag = nil
     end
   end
+  return true
+end):start()
+
+-- Cmd+N while the popover has focus (Ghostty would otherwise open a normal window).
+P.keyTap = hs.eventtap.new({ T.keyDown }, function(ev)
+  if ev:getKeyCode() ~= hs.keycodes.map.n or not P.visible then return false end
+  local f = ev:getFlags()
+  if not f.cmd or f.ctrl or f.alt or f.shift then return false end
+  if not popoverFocused() then return false end
+  hs.timer.doAfter(0, newChat) -- type outside the event callback
   return true
 end):start()
 

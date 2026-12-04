@@ -43,23 +43,33 @@ say "Hammerspoon: ~/.hammerspoon/init.lua requires claude-popover"
 mkdir -p "$HOME/.claude/hooks"
 ln -sf "$REPO/claude/claude-popover-state.sh" "$HOME/.claude/hooks/claude-popover-state.sh"
 SETTINGS="$HOME/.claude/settings.json"
-if [ -f "$SETTINGS" ]; then cp "$SETTINGS" "$SETTINGS.bak-claude-popover"; fi
+# Back up once, so re-running never overwrites the pre-install copy.
+if [ -f "$SETTINGS" ] && [ ! -e "$SETTINGS.bak-claude-popover" ]; then
+  cp "$SETTINGS" "$SETTINGS.bak-claude-popover"
+fi
 osascript -l JavaScript "$REPO/claude/add-hooks.js" "$SETTINGS"
 say "Claude Code: hooks added to $SETTINGS (backup: settings.json.bak-claude-popover)"
 
-# 4. zsh: start Claude Code when the popover's shell starts.
+# 4. zsh: start Claude Code when the popover's shell starts. An existing block
+#    is replaced, so re-running the installer picks up changes.
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
-if ! grep -qs '>>> claude-popover' "$ZSHRC"; then
-  cat >> "$ZSHRC" <<'EOF'
-
-# >>> claude-popover >>> start Claude Code in the Ghostty popover only
+touch "$ZSHRC"
+sed -i '' '/# >>> claude-popover >>>/,/# <<< claude-popover <<</d' "$ZSHRC"
+cat >> "$ZSHRC" <<'EOF'
+# >>> claude-popover >>> run Claude Code in the Ghostty popover only
 if [[ -n $GHOSTTY_QUICK_TERMINAL && -z $CLAUDECODE && $SHLVL -eq 1 && -o interactive ]] && (( $+commands[claude] )); then
-  claude
+  mkdir -p ~/.cache/claude-popover
+  print -r -- $$ > ~/.cache/claude-popover/shell-pid # lets the hooks find this shell's claude
+  while :; do
+    claude
+    # Cmd+N sends the chat away with /bg and leaves this flag: start a fresh one.
+    [[ -e ~/.cache/claude-popover/new ]] || break
+    rm -f ~/.cache/claude-popover/new
+  done
 fi
 # <<< claude-popover <<<
 EOF
-fi
-say "zsh: $ZSHRC starts claude in the popover"
+say "zsh: $ZSHRC runs claude in the popover"
 
 cat <<'EOF'
 
