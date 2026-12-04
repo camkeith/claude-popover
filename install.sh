@@ -75,7 +75,7 @@ cat <<'EOF'
 
 Next:
   1. System Settings > Privacy & Security > Accessibility: allow Hammerspoon
-     (and Ghostty, which needs it for the global Option+Space shortcut).
+     (it handles Option+Space; Ghostty needs no permission).
   2. Reload Hammerspoon (menu bar icon > Reload Config).
   3. Quit Ghostty completely (Cmd+Q) and reopen it.
 EOF

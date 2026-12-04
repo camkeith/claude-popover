@@ -90,5 +90,10 @@ fi
 echo "installed: $("$TARGET/Contents/MacOS/ghostty" +version | head -1)"
 
 # Open by path so LaunchServices can't pick the backup or build copy instead.
+# Drop terminal and Claude Code variables: `open` passes its environment on to
+# Ghostty, and the popover's shell would skip starting claude if it saw them.
+for v in $(env | grep -oE '^(CLAUDE[A-Za-z0-9_]*|GHOSTTY_[A-Za-z0-9_]*|TERM[A-Za-z0-9_]*|COLORTERM|SHLVL)='); do
+    unset "${v%=}"
+done
 open -a "$TARGET"
 echo "done"
