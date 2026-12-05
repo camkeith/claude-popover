@@ -14,6 +14,42 @@ index e7e8a82..e513e42 100644
          guard let window = notification.object as? NSWindow,
                window == self.window,
                visible,
+diff --git a/macos/Sources/Features/QuickTerminal/QuickTerminalPosition.swift b/macos/Sources/Features/QuickTerminal/QuickTerminalPosition.swift
+index 8742a78..c5f8db2 100644
+--- a/macos/Sources/Features/QuickTerminal/QuickTerminalPosition.swift
++++ b/macos/Sources/Features/QuickTerminal/QuickTerminalPosition.swift
+@@ -28,9 +28,14 @@ enum QuickTerminalPosition: String {
+         // Invisible
+         window.alphaValue = 0
+ 
++        // claude-popover patch: the "off-screen" origin for .center is actually
++        // near the middle of the screen, so a zero-duration show or hide still
++        // paints one frame there. Stay at the last closed origin instead.
++        let lastOrigin = self == .center ? closedFrame?.origin : nil
++
+         // Position depends
+         window.setFrame(.init(
+-            origin: initialOrigin(for: window, on: screen),
++            origin: lastOrigin ?? initialOrigin(for: window, on: screen),
+             size: closedFrame?.size ?? configuredFrameSize(
+                 on: screen,
+                 terminalSize: terminalSize)
+@@ -47,9 +52,14 @@ enum QuickTerminalPosition: String {
+         // We always end visible
+         window.alphaValue = 1
+ 
++        // claude-popover patch: reopen a centered quick terminal where it was last
++        // closed. Re-centering it showed it at the screen center for a frame
++        // before Hammerspoon moved it back to the user's spot.
++        let lastOrigin = self == .center ? closedFrame?.origin : nil
++
+         // Position depends
+         window.setFrame(.init(
+-            origin: finalOrigin(for: window, on: screen),
++            origin: lastOrigin ?? finalOrigin(for: window, on: screen),
+             size: closedFrame?.size ?? configuredFrameSize(
+                 on: screen,
+                 terminalSize: terminalSize)
 diff --git a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
 index 507ec1b..8773685 100644
 --- a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift

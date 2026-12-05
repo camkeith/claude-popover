@@ -42,6 +42,7 @@ say "Hammerspoon: ~/.hammerspoon/init.lua requires claude-popover"
 # 3. Claude Code: hooks that record idle/busy for the popover session.
 mkdir -p "$HOME/.claude/hooks"
 ln -sf "$REPO/claude/claude-popover-state.sh" "$HOME/.claude/hooks/claude-popover-state.sh"
+ln -sf "$REPO/claude/claude-popover-startup.sh" "$HOME/.claude/hooks/claude-popover-startup.sh"
 SETTINGS="$HOME/.claude/settings.json"
 # Back up once, so re-running never overwrites the pre-install copy.
 if [ -f "$SETTINGS" ] && [ ! -e "$SETTINGS.bak-claude-popover" ]; then
@@ -50,26 +51,29 @@ fi
 osascript -l JavaScript "$REPO/claude/add-hooks.js" "$SETTINGS"
 say "Claude Code: hooks added to $SETTINGS (backup: settings.json.bak-claude-popover)"
 
-# 4. zsh: start Claude Code when the popover's shell starts. An existing block
+# 4. zsh: on the first popover shell, ask what to run. An existing block
 #    is replaced, so re-running the installer picks up changes.
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 touch "$ZSHRC"
 sed -i '' '/# >>> claude-popover >>>/,/# <<< claude-popover <<</d' "$ZSHRC"
 cat >> "$ZSHRC" <<'EOF'
-# >>> claude-popover >>> run Claude Code in the Ghostty popover only
-if [[ -n $GHOSTTY_QUICK_TERMINAL && -z $CLAUDECODE && $SHLVL -eq 1 && -o interactive ]] && (( $+commands[claude] )); then
+# >>> claude-popover >>> first popover open asks what to run
+if [[ -n $GHOSTTY_QUICK_TERMINAL && -z $CLAUDECODE && $SHLVL -eq 1 && -o interactive ]]; then
   mkdir -p ~/.cache/claude-popover
   print -r -- $$ > ~/.cache/claude-popover/shell-pid # lets the hooks find this shell's claude
-  while :; do
-    claude
-    # Cmd+N sends the chat away with /bg and leaves this flag: start a fresh one.
-    [[ -e ~/.cache/claude-popover/new ]] || break
-    rm -f ~/.cache/claude-popover/new
-  done
+  cmd=$(~/.claude/hooks/claude-popover-startup.sh)
+  if [[ -n $cmd ]]; then
+    while :; do
+      eval "$cmd"
+      # Cmd+N sends a Claude chat away with /bg and leaves this flag: start again.
+      [[ -e ~/.cache/claude-popover/new ]] || break
+      rm -f ~/.cache/claude-popover/new
+    done
+  fi
 fi
 # <<< claude-popover <<<
 EOF
-say "zsh: $ZSHRC runs claude in the popover"
+say "zsh: $ZSHRC asks what the popover should run, the first time it opens"
 
 cat <<'EOF'
 
