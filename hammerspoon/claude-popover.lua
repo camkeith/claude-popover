@@ -7,8 +7,8 @@
 --   * It reopens wherever you left it, at the size you left it.
 --   * Reopening after IDLE_SECONDS hidden, while Claude isn't working, moves it
 --     back to the bottom center and starts a fresh conversation (/clear).
---   * Cmd+N sends the current conversation to the background (/bg) and starts
---     a new one. Background sessions: `claude agents`.
+--   * Cmd+N, when the popover runs Claude Code, sends the current conversation
+--     to the background (/bg) and starts a new one. Background sessions: `claude agents`.
 -- Claude's state comes from the claude-popover-state.sh hooks.
 --
 -- Why this lives in Hammerspoon: Ghostty recomputes the popover's origin on
@@ -122,19 +122,95 @@ local function onShown(el)
 end
 
 -- Cmd+N: send the current chat to the background and start a new one.
+local HOOK = os.getenv("HOME") .. "/.claude/hooks/claude-popover-state.sh"
+
+local function shquote(s)
+  return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
+local function shellAlive(pid)
+  -- Success is true. Failure is nil, not false (same as os.execute).
+  local _, ok = hs.execute("/bin/kill -0 " .. pid)
+  return ok == true
+end
+
+-- pgrep run by Hammerspoon exits 1 and sees no processes. ps does.
+local function hasChild(pid)
+  local out = hs.execute("/bin/ps -ax -o ppid=")
+  if not out then return false end
+  for ppid in out:gmatch("%d+") do
+    if ppid == pid then return true end
+  end
+  return false
+end
+
+-- Pid of the popover's shell. The .zshrc block writes it, but that file still
+-- names the previous shell after Ghostty restarts. A stale pid made Cmd+N
+-- think the chat was a shell prompt and type "claude" into the live session.
+local function popoverShell()
+  local fh = io.open(CACHE .. "/shell-pid")
+  local pid = fh and fh:read("*l")
+  if fh then fh:close() end
+  if pid and pid:match("^%d+$") and shellAlive(pid) then return pid end
+  local out, ok = hs.execute(shquote(HOOK) .. " shell")
+  pid = ok and out and out:match("(%d+)")
+  if not pid or not shellAlive(pid) then return nil end
+  fh = io.open(CACHE .. "/shell-pid", "w")
+  if fh then fh:write(pid, "\n"); fh:close() end
+  return pid
+end
+
+-- Any child counts. claude's process is named after its version (e.g. "2.1.337"),
+-- so a name match on "claude" never finds it, and pgrep cannot be used here.
+local function claudeRunning()
+  local pid = popoverShell()
+  if not pid then return false end
+  return hasChild(pid)
+end
+
+-- nil: not chosen yet (older installs always started claude).
+-- "": a bare shell. Anything else is the command the shell runs.
+local function startupCommand()
+  local fh = io.open(CACHE .. "/startup-command")
+  if not fh then return nil end
+  local s = fh:read("*a") or ""
+  fh:close()
+  return (s:gsub("%s+$", ""))
+end
+
+local function choosing()
+  local fh = io.open(CACHE .. "/choosing")
+  if not fh then return false end
+  fh:close()
+  return true
+end
+
 local function newChat()
-  local state = claudeState()
-  if state == "idle" or state == "busy" then
+  -- The first-run menu is the shell itself. Typing into it would answer it.
+  if choosing() then return end
+  local cmd = startupCommand()
+  if cmd == nil then cmd = "claude" end
+  if cmd == "" then
+    hs.alert.show("This popover doesn't start a command", 1)
+    return
+  end
+  local isClaude = cmd:match("^claude$") or cmd:match("^claude%s")
+  if not claudeRunning() then
+    typeLine(cmd) -- at the shell prompt
+  elseif not isClaude then
+    hs.alert.show("Cmd+N starts a new Claude Code chat", 1)
+  elseif claudeState() == "new" then
+    -- /bg on an empty chat opens the agents list instead of exiting claude.
+    hs.alert.show("Already a new chat", 1)
+  else
     -- /bg moves the chat to a background session and exits this claude; the
-    -- .zshrc loop sees the flag and starts a fresh one.
+    -- .zshrc loop sees the flag and starts the same command again.
     local fh = io.open(NEW_FLAG, "w")
     if fh then fh:close() end
     typeLine("/bg")
     -- If /bg didn't exit claude, drop the flag so a later /exit really exits.
     hs.timer.doAfter(15, function() os.remove(NEW_FLAG) end)
-  elseif state == nil then
-    typeLine("claude") -- at the shell prompt
-  end                  -- "new": already a fresh chat
+  end
 end
 
 local function onHidden()

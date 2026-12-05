@@ -54,7 +54,9 @@ trap '' HUP
 echo "--- $(date) $MODE $SRC_APP"
 
 ghostty_running() {
-    ps -axo comm= | grep -q '[Gg]hostty\.app/Contents/MacOS/ghostty$'
+    # grep -q closes the pipe early; ps then writes "Broken pipe" and, under
+    # set -e, can kill this wait. awk reads the whole list.
+    /bin/ps -axo comm= | /usr/bin/awk 'END { exit !found } /\/[Gg]hostty\.app\/Contents\/MacOS\/ghostty$/ { found = 1 }'
 }
 
 waited=0
