@@ -272,16 +272,19 @@ local function togglePopover(app)
 end
 
 -- Launch Ghostty with no normal window (only for this launch; opening Ghostty
--- yourself still opens one). `open` passes its environment on to the app, so drop
--- variables that would make the popover's shell think it is already inside a
--- terminal or Claude Code (they leak in if Hammerspoon was started from one).
+-- yourself still opens one). `open` passes its environment on to the app, and
+-- Hammerspoon's is whatever started it: restarted from a terminal or an agent,
+-- it carries NO_COLOR, CLAUDECODE, SHLVL and more, which would turn off colors
+-- in the popover or keep its shell from starting claude. So Ghostty gets only
+-- what a normally opened app has; the login shell builds the rest.
+local LAUNCH_ENV = { HOME = 1, USER = 1, LOGNAME = 1, SHELL = 1, TMPDIR = 1, LANG = 1,
+  SSH_AUTH_SOCK = 1, __CF_USER_TEXT_ENCODING = 1 }
+
 local function launchGhostty()
   local task = hs.task.new("/usr/bin/open", nil, { "-g", "-b", GHOSTTY, "--args", "--initial-window=false" })
-  local env = task:environment()
-  for k in pairs(env) do
-    if k == "SHLVL" or k == "COLORTERM" or k:match("^CLAUDE") or k:match("^GHOSTTY_") or k:match("^TERM") then
-      env[k] = nil
-    end
+  local env = { PATH = "/usr/bin:/bin:/usr/sbin:/sbin" }
+  for k, v in pairs(task:environment()) do
+    if LAUNCH_ENV[k] then env[k] = v end
   end
   task:setEnvironment(env)
   task:start()
