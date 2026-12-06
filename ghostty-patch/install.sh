@@ -92,10 +92,10 @@ fi
 echo "installed: $("$TARGET/Contents/MacOS/ghostty" +version | head -1)"
 
 # Open by path so LaunchServices can't pick the backup or build copy instead.
-# Drop terminal and Claude Code variables: `open` passes its environment on to
-# Ghostty, and the popover's shell would skip starting claude if it saw them.
-for v in $(env | grep -oE '^(CLAUDE[A-Za-z0-9_]*|GHOSTTY_[A-Za-z0-9_]*|TERM[A-Za-z0-9_]*|COLORTERM|SHLVL)='); do
-    unset "${v%=}"
-done
-open -a "$TARGET"
+# `open` passes its environment on to Ghostty. Give it only what a normally
+# opened app has (this script may run from a terminal or an agent, whose
+# NO_COLOR, CLAUDECODE, SHLVL and the like would reach the popover's shell).
+env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+    SHELL="${SHELL:-/bin/zsh}" TMPDIR="${TMPDIR:-/tmp/}" LANG="${LANG:-en_US.UTF-8}" \
+    PATH=/usr/bin:/bin:/usr/sbin:/sbin open -a "$TARGET"
 echo "done"
