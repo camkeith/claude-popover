@@ -51,10 +51,10 @@ index 8742a78..c5f8db2 100644
                  on: screen,
                  terminalSize: terminalSize)
 diff --git a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
-index 507ec1b..8773685 100644
+index 507ec1b..2c7e934 100644
 --- a/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
 +++ b/macos/Sources/Features/QuickTerminal/QuickTerminalWindow.swift
-@@ -44,4 +44,43 @@ class QuickTerminalWindow: NSPanel {
+@@ -44,4 +44,49 @@ class QuickTerminalWindow: NSPanel {
          // https://github.com/ghostty-org/ghostty/pull/8026
          super.setFrame(initialFrame ?? frameRect, display: flag)
      }
@@ -64,6 +64,12 @@ index 507ec1b..8773685 100644
 +    /// Corner radius of the quick terminal. The panel has no title bar, so
 +    /// AppKit draws it square; we clip the content view instead.
 +    static let cornerRadius: CGFloat = 12
++
++    /// AppKit's private window corner radius. Ghostty draws its glass background
++    /// (background-blur = macos-glass-*) in this shape, and macOS uses it for the
++    /// window's outline. Left at 0, a square glass rim showed past the rounded
++    /// corners.
++    @objc var _cornerRadius: CGFloat { Self.cornerRadius }
 +
 +    /// The color Ghostty asked for. It is painted inside the rounded content
 +    /// view rather than on the square window, so the corners stay see-through
