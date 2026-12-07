@@ -15,3 +15,6 @@ quick-terminal-animation-duration = 0
 # Ghostty shows a "cols x rows" label in the middle of the window on every
 # resize, which looks like a flash in the popover. (Applies to all windows.)
 resize-overlay = never
+# Cmd+U switches the popover between opaque and transparent (see background-opacity
+# in your main config). Hammerspoon presses it once on first open so it starts opaque.
+keybind = cmd+u=toggle_background_opacity

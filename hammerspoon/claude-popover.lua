@@ -231,7 +231,7 @@ end
 
 local function watchGhostty(app)
   if P.observer then P.observer:stop() end
-  P.observer, P.el, P.visible, P.hiddenAt = nil, nil, false, nil
+  P.observer, P.el, P.visible, P.hiddenAt, P.startedOpaque = nil, nil, false, nil, false
   if not app then return end
   local obs = hs.axuielement.observer.new(app:pid())
   obs:callback(function(_, el, notif)
@@ -242,6 +242,15 @@ local function watchGhostty(app)
       -- Ghostty asks for focus when it shows the popover, but macOS only lets the
       -- app that received the key press activate, and that was Hammerspoon.
       el:asHSWindow():focus()
+      -- Ghostty starts a window at background-opacity; Cmd+U (toggle_background_opacity,
+      -- bound in claude-popover.ghostty) makes it opaque. Do that once per Ghostty
+      -- run, so the popover starts opaque and Cmd+U switches it to transparent.
+      if not P.startedOpaque then
+        P.startedOpaque = true
+        hs.timer.doAfter(0.3, function()
+          if popoverFocused() then hs.eventtap.keyStroke({ "cmd" }, "u", 10000) end
+        end)
+      end
     else
       onResized(el)
     end

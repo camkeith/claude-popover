@@ -53,10 +53,10 @@ Then:
 - **Shortcut**: the Option+Space check in `P.shortcutTap` in `hammerspoon/claude-popover.lua`
 - **What the popover runs**: delete `~/.cache/claude-popover/startup-command` and open the popover again
 - **Idle timeout, home position margin, resize border width, minimum size**: the constants at the top of `hammerspoon/claude-popover.lua`
-- **Transparency** applies to all Ghostty windows, so it is not set here. For example, add this to your main Ghostty config:
+- **Transparency** applies to all Ghostty windows, so it is not set here. The popover starts opaque and Cmd+U switches it to the transparent look. Set the transparent look in your main Ghostty config, for example:
 
   ```
-  background-opacity = 0.45
+  background-opacity = 0.25
   background-blur = macos-glass-clear
   ```
 
