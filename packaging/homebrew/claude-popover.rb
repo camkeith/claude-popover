@@ -8,8 +8,6 @@ class ClaudePopover < Formula
   license "MIT"
 
   depends_on :macos
-  depends_on cask: "ghostty"
-  depends_on cask: "hammerspoon"
 
   def install
     libexec.install Dir["*"]
@@ -27,7 +25,10 @@ class ClaudePopover < Formula
 
   def caveats
     <<~EOS
-      Finish setup (edits your Ghostty config, ~/.hammerspoon/init.lua,
+      Needs the Ghostty and Hammerspoon apps:
+        brew install --cask ghostty hammerspoon
+
+      Then finish setup (edits your Ghostty config, ~/.hammerspoon/init.lua,
       ~/.claude/settings.json and ~/.zshrc):
         claude-popover install
 
