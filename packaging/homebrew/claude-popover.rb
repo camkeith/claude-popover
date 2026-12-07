@@ -4,7 +4,7 @@ class ClaudePopover < Formula
   desc "Ghostty quick terminal as a movable Claude Code popover (Option+Space)"
   homepage "https://github.com/camkeith/claude-popover"
   url "https://github.com/camkeith/claude-popover/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "REPLACE_WITH_SHA256_OF_THE_TARBALL"
+  sha256 "a55a52a5fdae76b14ee8ee0c70d57001bed3c6ecc3b9c12613cdd2bb2b6e4b12"
   license "MIT"
 
   depends_on :macos
