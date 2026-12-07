@@ -98,6 +98,8 @@ sh ghostty-patch/install.sh   # then quit Ghostty (Cmd+Q); it reopens patched
 
 ## Uninstall
 
+Run `sh uninstall.sh` (it removes everything below and leaves your other settings alone), or do it by hand:
+
 1. Remove the `config-file = ?claude-popover.ghostty` line from your Ghostty config.
 2. Remove the `require("claude-popover")` line from `~/.hammerspoon/init.lua`.
 3. Remove the `claude-popover-state.sh` hooks from `~/.claude/settings.json`.
