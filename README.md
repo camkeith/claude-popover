@@ -26,6 +26,17 @@ It is built from [Ghostty](https://ghostty.org)'s quick terminal, a little [Hamm
 
 ## Install
 
+With Homebrew:
+
+```sh
+brew install camkeith/claude-popover/claude-popover
+claude-popover install
+```
+
+Homebrew 7 may ask you to trust the third-party tap first. If it refuses with "untrusted tap", run `brew trust camkeith/claude-popover` and try again. To remove it later, run `claude-popover uninstall` before `brew uninstall claude-popover`; otherwise your config edits are left behind. Update with `brew update && brew upgrade claude-popover`.
+
+Or from a clone:
+
 ```sh
 git clone https://github.com/camkeith/claude-popover.git
 cd claude-popover

@@ -1,5 +1,5 @@
 # Formula for the tap repo camkeith/homebrew-claude-popover (Formula/claude-popover.rb).
-# Update `url` and `sha256` for each release; see packaging/homebrew/README.md.
+# Update `url` and `sha256` for each release; see README.md in this folder.
 class ClaudePopover < Formula
   desc "Ghostty quick terminal as a movable Claude Code popover (Option+Space)"
   homepage "https://github.com/camkeith/claude-popover"
