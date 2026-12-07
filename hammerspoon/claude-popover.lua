@@ -6,7 +6,7 @@
 --     is resized once, on release).
 --   * It reopens wherever you left it, at the size you left it.
 --   * Reopening after IDLE_SECONDS hidden, while Claude isn't working, moves it
---     back to the bottom center and starts a fresh conversation (/clear).
+--     back to the bottom center. The conversation is kept.
 --   * Cmd+N, when the popover runs Claude Code, sends the current conversation
 --     to the background (/bg) and starts a new one. Background sessions: `claude agents`.
 -- Claude's state comes from the claude-popover-state.sh hooks.
@@ -90,15 +90,10 @@ local function goHome()
   P.el:setAttributeValue("AXPosition", { x = P.frame.x, y = P.frame.y })
 end
 
--- After a long break: if Claude isn't working, go home and start a fresh chat.
+-- After a long break: if Claude isn't working, go home.
 local function afterBreak()
-  local state = claudeState()
-  if state == "busy" then return end
+  if claudeState() == "busy" then return end
   goHome()
-  if state ~= "idle" then return end -- "new" is already fresh; nil = no Claude
-  hs.timer.doAfter(0.3, function()  -- Ghostty focuses the popover a moment after showing it
-    if popoverFocused() then typeLine("/clear") end
-  end)
 end
 
 local function onShown(el)
